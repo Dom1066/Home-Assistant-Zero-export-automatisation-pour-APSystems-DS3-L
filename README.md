@@ -37,7 +37,7 @@ Elle fournit un appareil pour l'ECU (puissance solaire, énergie du jour, énerg
 
 ### 1.2 Prérequis avant l'installation
 
-1. **Câble Ethernet** sur l'ECU + **adresse IP fixe** (le Modbus ne fonctionne que sur le port filaire).
+1. **Câble Ethernet** sur l'ECU + **adresse IP fixe** (le Modbus ne fonctionne que sur le port filaire).(Personnelement j'ai relier l'ECU en filaire à un répéteur wifi avec connection filaire et le modbus fonctionne)
 2. **Activer Modbus sur l'ECU** (désactivé par défaut) via l'application **EMA Manager** :
    - installer EMA Manager sur le téléphone ;
    - appuyer sur le **bouton AP** sur le côté de l'ECU et se connecter au Wi-Fi qu'il crée (`ECU_R_2160…`, mot de passe par défaut `88888888`) ;
