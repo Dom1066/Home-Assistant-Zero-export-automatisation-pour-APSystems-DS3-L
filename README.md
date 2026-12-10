@@ -61,7 +61,7 @@ Elle fournit un appareil pour l'ECU (puissance solaire, énergie du jour, énerg
 
 ### 1.4 Comportement de la limite de puissance (à connaître)
 
-- Les onduleurs appliquent une nouvelle limite **en quelques minutes** (jusqu'à ~15 min lors des tests de l'auteur).
+- Les onduleurs appliquent une nouvelle limite entre 5 et 10 secondes.(Ce que je constate à la lecture instantanée du Shelly après le Linky)
 - Rien ne se remet à 100 % tout seul : **si Home Assistant s'arrête, la dernière limite reste active**.
 - Avant de supprimer l'intégration, remettre la limite à **100**.
 
