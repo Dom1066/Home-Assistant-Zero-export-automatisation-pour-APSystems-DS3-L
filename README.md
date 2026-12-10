@@ -1,4 +1,4 @@
-# Zero export - # 1a_ECU APsystems Modbus – pilotage de la limite de puissance avec routeur et détection de gros consommateur
+# Zero export - ECU APsystems Modbus – pilotage de la limite de puissance avec routeur et détection de gros consommateur
 
 Automatisation Home Assistant qui module la **limite de puissance globale de l'ECU APsystems** (0–100 % de 2,2 kW) afin de :
 
