@@ -1,0 +1,268 @@
+alias: >-
+  ECU APsystems Modbus - pilotage power limit avec routeur et détection de
+  gros consommateur
+description: >-
+  Modulation de la limite de puissance globale de l'ECU (0-100 % de 2,2 kW) avec
+  priorité au pv-routeur quand l'eau est froide. Détection gros consommateur :
+  (1) conso > seuil pendant 30 s, maintien 3 min après le dernier dépassement ;
+  (2) consommateur cyclique (four, fer à repasser) : >= 3 fronts montants dans
+  une fenêtre de 10 min, maintien 5 min.
+triggers:
+  - trigger: time_pattern
+    seconds: /30
+    id: verification_periodique
+  - trigger: numeric_state
+    entity_id: sensor.conso_maison_hors_routeur
+    above: input_number.seuil_gros_conso
+    for:
+      seconds: 30
+    id: gros_conso_continu
+  - trigger: numeric_state
+    entity_id: sensor.conso_maison_hors_routeur
+    above: input_number.seuil_gros_conso
+    for:
+      seconds: 5
+    id: front_montant
+  - trigger: event
+    event_type: timer.finished
+    event_data:
+      entity_id: timer.gros_consommateur
+    id: timer_expire
+  - trigger: event
+    event_type: timer.finished
+    event_data:
+      entity_id: timer.fenetre_cycles
+    id: fenetre_expire
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: timer_expire
+        sequence:
+          - action: input_boolean.turn_off
+            target:
+              entity_id: input_boolean.gros_consommateur_detecte
+          - action: counter.reset
+            target:
+              entity_id: counter.cycles_gros_conso
+          - action: timer.cancel
+            target:
+              entity_id: timer.fenetre_cycles
+      - conditions:
+          - condition: trigger
+            id: fenetre_expire
+        sequence:
+          - if:
+              - condition: state
+                entity_id: input_boolean.gros_consommateur_detecte
+                state: 'on'
+            then:
+              - action: timer.start
+                target:
+                  entity_id: timer.fenetre_cycles
+            else:
+              - action: counter.reset
+                target:
+                  entity_id: counter.cycles_gros_conso
+      - conditions:
+          - condition: trigger
+            id: gros_conso_continu
+        sequence:
+          - action: input_boolean.turn_on
+            target:
+              entity_id: input_boolean.gros_consommateur_detecte
+          - action: timer.start
+            target:
+              entity_id: timer.gros_consommateur
+            data:
+              duration: '{{ maintien_courant }}'
+      - conditions:
+          - condition: trigger
+            id: front_montant
+        sequence:
+          - variables:
+              nb_cycles: '{{ states(''counter.cycles_gros_conso'') | int(0) + 1 }}'
+          - action: counter.increment
+            target:
+              entity_id: counter.cycles_gros_conso
+          - if:
+              - condition: state
+                entity_id: timer.fenetre_cycles
+                state: idle
+            then:
+              - action: timer.start
+                target:
+                  entity_id: timer.fenetre_cycles
+          - if:
+              - condition: template
+                value_template: '{{ nb_cycles >= nb_cycles_requis }}'
+            then:
+              - action: input_boolean.turn_on
+                target:
+                  entity_id: input_boolean.gros_consommateur_detecte
+              - action: timer.start
+                target:
+                  entity_id: timer.gros_consommateur
+                data:
+                  duration: '{{ maintien_cyclique }}'
+    default:
+      - if:
+          - condition: state
+            entity_id: input_boolean.gros_consommateur_detecte
+            state: 'on'
+          - condition: template
+            value_template: '{{ conso_instant > seuil_gros_conso }}'
+        then:
+          - action: timer.start
+            target:
+              entity_id: timer.gros_consommateur
+            data:
+              duration: '{{ maintien_courant }}'
+  - variables:
+      gros_conso_actif: '{{ is_state(''input_boolean.gros_consommateur_detecte'', ''on'') }}'
+      force_max_power: '{{ gros_conso_actif }}'
+      irradiance_insuffisante: >-
+        {{ irradiance_limite and not force_max_power and p_grid_instant >=
+        bande_grid_basse and not test_periodique_du }}
+      correction_globale: |
+        {% if force_max_power %}
+          {{ p_total_max - consigne_totale }}
+        {% elif mode_eau_froide_actif %}
+          {% set ecart_routeur = target_routeur - pvrouter_power %}
+          {% if ecart_routeur | abs > bande_routeur %}
+            {% set gain = 0.9 if ecart_routeur > 0 else 1.2 %}
+            {% set raw_v = ecart_routeur * gain %}
+            {{ raw_v if raw_v | abs >= seuil_global else 0.0 }}
+          {% else %}
+            0.0
+          {% endif %}
+        {% else %}
+          {% if p_grid_instant > bande_grid_haute %}
+            {% set raw_v = (p_grid_instant - bande_grid_haute) * 0.45 %}
+            {{ raw_v if raw_v | abs >= seuil_global else 0.0 }}
+          {% elif p_grid_instant < bande_grid_basse %}
+            {% set raw_v = (p_grid_instant - bande_grid_basse) * 0.75 %}
+            {{ raw_v if raw_v | abs >= seuil_global else 0.0 }}
+          {% else %}
+            0.0
+          {% endif %}
+        {% endif %}
+      pas_max_adapt: |
+        {% if force_max_power %}
+          100
+        {% elif mode_eau_froide_actif %}
+          5.5
+        {% elif p_grid_instant < 0 %}
+          41
+        {% elif p_grid_instant > 150 %}
+          33
+        {% else %}
+          18
+        {% endif %}
+      cible_pct: |
+        {% if force_max_power %}
+          {{ pmax_pct }}
+        {% else %}
+          {% set cible_totale = consigne_totale + (correction_globale | float(0)) %}
+          {% set pct = (cible_totale / p_total_max * 100) | round(0) %}
+          {{ [ [ pct, pmin_pct ] | max, pmax_pct ] | min }}
+        {% endif %}
+      cible_w: '{{ (cible_pct | float(0)) * p_total_max / 100 }}'
+      pas_de_consigne_fin_journee: >-
+        {{ apres_17h30 and (production_reelle_totale < cible_w) and not
+        force_max_power }}
+  - if:
+      - condition: template
+        value_template: >
+          {{ states('sensor.pvrouter_1370_power_1370') not in
+          ['unknown','unavailable',none]
+              and states('sensor.shelly_production_channel_1_power') not in ['unknown','unavailable',none]
+              and states('sensor.pvrouter_1370_routed') not in ['unknown','unavailable',none]
+              and states(limit_entity) not in ['unknown','unavailable',none] }}
+    then:
+      - if:
+          - condition: template
+            value_template: '{{ production_reelle_totale > production_reference }}'
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.pv_reference_baisse
+            data:
+              value: '{{ production_reelle_totale }}'
+      - if:
+          - condition: template
+            value_template: |-
+              {% if pas_de_consigne_fin_journee or irradiance_insuffisante %}
+                false
+              {% elif mode_eau_froide_actif %}
+                {{ force_max_power or ((target_routeur - pvrouter_power) | abs > bande_routeur) }}
+              {% elif production_en_baisse %}
+                {{ p_grid_instant < bande_grid_basse or p_grid_instant > bande_grid_haute or force_max_power }}
+              {% else %}
+                {{ (production_reelle_totale >= 30) or force_max_power or (p_grid_instant < 0) }}
+              {% endif %}
+        then:
+          - variables:
+              delta: '{{ cible_pct - current_pct }}'
+              delta_limited: >-
+                {{ [ [ delta, -(pas_max_adapt | float(18)) ] | max,
+                (pas_max_adapt | float(18)) ] | min }}
+              new_value: >-
+                {{ [ [ (current_pct + delta_limited) | round(0), pmin_pct ] |
+                max, pmax_pct ] | min }}
+          - if:
+              - condition: template
+                value_template: '{{ new_value != (current_pct | round(0)) }}'
+            then:
+              - action: number.set_value
+                target:
+                  entity_id: '{{ limit_entity }}'
+                data:
+                  value: '{{ new_value }}'
+              - action: counter.increment
+                target:
+                  entity_id: counter.commandes_onduleurs_jour
+mode: restart
+max_exceeded: silent
+variables:
+  limit_entity: number.garage_apsystems_ecu_r_pro_power_limit
+  p_total_max: 2200
+  pmin_pct: 5
+  pmax_pct: 100
+  seuil_global: 5
+  seuil_gros_conso: '{{ states(''input_number.seuil_gros_conso'') | float(750) }}'
+  nb_cycles_requis: 3
+  maintien_continu: '00:03:15'
+  maintien_cyclique: '00:05:00'
+  conso_instant: '{{ states(''sensor.conso_maison_hors_routeur'') | float(0) }}'
+  maintien_courant: >-
+    {{ maintien_cyclique if (states('counter.cycles_gros_conso') | int(0) >=
+    nb_cycles_requis) else maintien_continu }}
+  p_grid_instant: '{{ states(''sensor.pvrouter_1370_power_1370'') | float(0) }}'
+  production_reelle_totale: '{{ states(''sensor.shelly_production_channel_1_power'') | float(0) }}'
+  pvrouter_power: '{{ states(''sensor.pvrouter_1370_routed'') | float(0) }}'
+  current_pct: '{{ states(limit_entity) | float(0) }}'
+  consigne_totale: '{{ current_pct * p_total_max / 100 }}'
+  etat_eau: '{{ states(''binary_sensor.dimmer_alarm_temp_d80a'') }}'
+  eau_froide: '{{ etat_eau in [''off'', ''normal'', ''false''] }}'
+  target_routeur: 760
+  bande_routeur: 100
+  bande_grid_basse: -50
+  bande_grid_haute: 40
+  mode_eau_froide_actif: '{{ eau_froide | bool }}'
+  sun_monte: '{{ state_attr(''sun.sun'', ''rising'') | default(true) }}'
+  soleil_couche: '{{ state_attr(''sun.sun'', ''elevation'') | float(0) < 0 }}'
+  production_reference: >-
+    {{ states('input_number.pv_reference_baisse') |
+    float(production_reelle_totale) }}
+  marge_baisse: 20
+  production_en_baisse: >-
+    {{ (not sun_monte) and (production_reelle_totale < (production_reference -
+    marge_baisse)) }}
+  marge_irradiance: 30
+  irradiance_limite: '{{ consigne_totale > (production_reelle_totale + marge_irradiance) }}'
+  seuil_test_periodique: 4
+  minutes_depuis_dernier_mouvement: '{{ (now() - states[limit_entity].last_changed).total_seconds() / 60 }}'
+  test_periodique_du: '{{ minutes_depuis_dernier_mouvement >= seuil_test_periodique }}'
+  minutes_du_jour: '{{ now().hour * 60 + now().minute }}'
+  apres_17h30: '{{ (minutes_du_jour >= 1050) or soleil_couche }}'
