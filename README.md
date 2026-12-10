@@ -424,7 +424,7 @@ Les valeurs ci-dessous sont dans le bloc `variables:` de l'automatisation, sauf 
 
 1. **ECU** : Ethernet, IP fixe, Modbus activé, adresses des onduleurs attribuées (§1.2).
 2. **Intégration** : installer *APsystems Modbus* via HACS, redémarrer, ajouter l'ECU (§1.3).
-3. **Test manuel de la limite** : régler « Power limit » à 50 %, attendre quelques minutes (jusqu'à ~15 min), constater la baisse de la production sur le Shelly, puis remettre **100 %**.
+3. **Test manuel de la limite** : régler « Power limit » à 50 %, attendre quelques secones (5 à 15 secondes), constater la baisse de la production sur le Shelly, puis remettre **100 %**.
 4. **Vérifier** que toutes les entités externes (§2.1) existent et ont le bon signe.
 5. **Créer** les helpers (§3.2 ou §3.3) et le capteur `conso_maison_hors_routeur` (§3.4).
 6. **Adapter** `limit_entity`, les IDs et `p_total_max` dans l'automatisation (§5.1).
@@ -437,11 +437,8 @@ Les valeurs ci-dessous sont dans le bloc `variables:` de l'automatisation, sauf 
 
 ## 7. Points d'attention
 
-- **Latence du système** : l'automatisation s'exécute toutes les 30 s, mais les onduleurs mettent quelques minutes à appliquer une limite. La régulation est donc volontairement prudente (pas max réduits, zone morte, test périodique). Ne pas la rendre trop agressive.
-- **Production mesurée par le Shelly** (et non par l'ECU) : c'est ce qui permet une réaction rapide, l'ECU ne rafraîchissant ses valeurs que toutes les ~5 min.
+- **Production mesurée par le Shelly** (et non par l'ECU) : c'est ce qui permet une réaction rapide, l'ECU ne rafraîchissant ses valeurs que toutes les ~5 min mais les consignes prises en compte immédiatement.
 - **Signe de la puissance réseau** : l'automatisation suppose + = import, − = export. Une convention inverse fait réguler à l'envers.
-- **Capteur d'alarme indisponible** : l'automatisation retombe en mode « normal » (réseau).
 - **Entité critique `unknown` / `unavailable`** : aucune commande n'est envoyée.
 - **Arrêt de Home Assistant** : la dernière limite reste appliquée par l'ECU. Surveiller, ou prévoir une automatisation qui remet 100 % au démarrage de HA.
-- **ECU-R Pro** : l'auteur de l'intégration indique ce modèle comme « attendu fonctionnel, non testé » ; en cas de souci, ouvrir une *issue* sur le dépôt GitHub avec les diagnostics.
 - **Aucun autre client Modbus** ne doit interroger l'ECU en parallèle.
