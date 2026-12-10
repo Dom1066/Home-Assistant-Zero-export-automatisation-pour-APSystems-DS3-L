@@ -29,7 +29,7 @@ Elle fournit un appareil pour l'ECU (puissance solaire, énergie du jour, énerg
 ### 1.1 Matériel compatible (d'après l'auteur de l'intégration)
 
 | ECU | N° de série commence par | connection | Modbus à partir du firmware | État |
-|---|---|---|---|
+|---|---|---|---|---|
 | ECU-R | 2160 | Filaire uniquement | 1.3.7 | Testé |
 | **ECU-R Pro** | 2162 | Filaire ou Wifi | 2.0.2 | Testé/Fonctionne |
 | ECU-C | 215 | Filaire ou Wifi | C1.1.3 | Testé/Fonctionne |
