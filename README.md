@@ -28,23 +28,23 @@ Elle fournit un appareil pour l'ECU (puissance solaire, énergie du jour, énerg
 
 ### 1.1 Matériel compatible (d'après l'auteur de l'intégration)
 
-| ECU | N° de série commence par | Modbus à partir du firmware | État |
+| ECU | N° de série commence par | connection | Modbus à partir du firmware | État |
 |---|---|---|---|
-| ECU-R | 2160 | 1.3.7 | Testé |
-| **ECU-R Pro** | 2162 | 2.0.2 | Prévu pour fonctionner, **non testé** par l'auteur |
-| ECU-C | 215 | C1.1.3 | Prévu pour fonctionner, non testé |
-| ECU-B | 2163 | non supporté par APsystems | Non supporté |
+| ECU-R | 2160 | Filaire uniquement | 1.3.7 | Testé |
+| **ECU-R Pro** | 2162 | Filaire ou Wifi | 2.0.2 | Testé/Fonctionne |
+| ECU-C | 215 | Filaire ou Wifi | C1.1.3 | Testé/Fonctionne |
+| ECU-B | 2163 |_| non supporté par APsystems | Non supporté |
 
 ### 1.2 Prérequis avant l'installation
 
-1. **Câble Ethernet** sur l'ECU + **adresse IP fixe** (le Modbus ne fonctionne que sur le port filaire).(Personnelement j'ai relier l'ECU en filaire à un répéteur wifi avec connection filaire et le modbus fonctionne)
-2. **Activer Modbus sur l'ECU** (désactivé par défaut) via l'application **EMA Manager** :
+
+1. **Activer Modbus sur l'ECU** (désactivé par défaut) via l'application **EMA Manager** :
    - installer EMA Manager sur le téléphone ;
    - appuyer sur le **bouton AP** sur le côté de l'ECU et se connecter au Wi-Fi qu'il crée (`ECU_R_2160…`, mot de passe par défaut `88888888`) ;
    - dans EMA Manager : **Accès local** → *Espace de travail → Paramètres Modbus* : activer Modbus, attribuer une **adresse à chaque onduleur** (1, 2, 3…), enregistrer.
-3. Modbus activé = les fonctions APsystems comme *Dynamic Tariff* ne sont plus disponibles.
-4. **Aucun autre client Modbus** ne doit parler à l'ECU (une 2ᵉ connexion peut le rendre muet).
-5. Home Assistant **2026.10.0 ou plus récent**.
+2. Modbus activé = les fonctions APsystems comme *Dynamic Tariff* ne sont plus disponibles.
+3. **Aucun autre client Modbus** ne doit parler à l'ECU (une 2ᵉ connexion peut le rendre muet).
+4. Home Assistant **2026.10.0 ou plus récent**.
 
 ### 1.3 Installation
 
