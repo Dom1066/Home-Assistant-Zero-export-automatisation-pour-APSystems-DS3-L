@@ -6,7 +6,8 @@ description: >-
   priorité au pv-routeur quand l'eau est froide. Détection gros consommateur :
   (1) conso > seuil pendant 30 s, maintien 3 min après le dernier dépassement ;
   (2) consommateur cyclique (four, fer à repasser) : >= 3 fronts montants dans
-  une fenêtre de 10 min, maintien 5 min.
+  une fenêtre de 10 min, maintien 5 min. Préchauffe dimmer active : consigne
+  forcée à 100 % sauf en fin de journée.
 triggers:
   - trigger: time_pattern
     seconds: /30
@@ -120,7 +121,9 @@ actions:
               duration: '{{ maintien_courant }}'
   - variables:
       gros_conso_actif: '{{ is_state(''input_boolean.gros_consommateur_detecte'', ''on'') }}'
-      force_max_power: '{{ gros_conso_actif }}'
+      force_max_power: >-
+        {{ (preheat_en_cours and not apres_17h30)
+           or (gros_conso_actif and not preheat_en_cours) }}
       irradiance_insuffisante: >-
         {{ irradiance_limite and not force_max_power and p_grid_instant >=
         bande_grid_basse and not test_periodique_du }}
@@ -245,6 +248,7 @@ variables:
   consigne_totale: '{{ current_pct * p_total_max / 100 }}'
   etat_eau: '{{ states(''binary_sensor.dimmer_alarm_temp_d80a'') }}'
   eau_froide: '{{ etat_eau in [''off'', ''normal'', ''false''] }}'
+  preheat_en_cours: '{{ is_state(''binary_sensor.dimmer_preheat_d80a'', ''on'') }}'
   target_routeur: 760
   bande_routeur: 100
   bande_grid_basse: -50
